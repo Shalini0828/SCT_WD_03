@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Quiz Quest — Interactive Multi‑Type Quiz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg: #0b1020;
+      --panel: rgba(255,255,255,0.06);
+      --panel-strong: rgba(255,255,255,0.12);
+      --text: #e9eefb;
+      --muted: #a3b1d1;
+      --accent: #7c5cff;
+      --accent-2: #2ee6a6;
+      --danger: #ff6b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    @media (prefers-color-scheme: light) {
+      :root{
+        --bg:#eef2ff; --panel:rgba(0,0,0,0.06); --panel-strong:rgba(0,0,0,0.12);
+        --text:#0f1b3d; --muted:#465379; --accent:#5a3df0; --accent-2:#0ea778; --danger:#e64949;
+      }
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      color:var(--text); background:
+        radial-gradient(1200px 800px at 10% -10%, rgba(124,92,255,.25), transparent 60%),
+        radial-gradient(900px 600px at 110% 10%, rgba(46,230,166,.18), transparent 55%),
+        radial-gradient(600px 600px at 50% 110%, rgba(124,92,255,.15), transparent 60%),
+        var(--bg);
+      display:grid; place-items:center; padding:24px;
+    }
+    .app{ width:min(960px, 100%); }
+    .card{
+      background:linear-gradient(180deg, var(--panel), transparent 120%);
+      border:1px solid var(--panel-strong);
+      border-radius:24px; box-shadow:var(--shadow); overflow:hidden;
+    }
+    header{
+      padding:22px 28px; display:flex; align-items:center; gap:14px; border-bottom:1px solid var(--panel-strong);
+      backdrop-filter: blur(6px);
+    }
+    .logo{ width:38px; height:38px; border-radius:12px; background:
+      conic-gradient(from 210deg, var(--accent), var(--accent-2));
+      filter:saturate(1.1); box-shadow: 0 6px 16px rgba(124,92,255,.35);
+    }
+    h1{ font-size:22px; margin:0; letter-spacing:.3px }
+    .muted{ color:var(--muted); font-size:14px }
+
+    .content{ padding:24px; display:grid; gap:18px }
+    .hud{ display:flex; align-items:center; gap:16px; flex-wrap:wrap }
+    .chip{ padding:8px 12px; border-radius:999px; border:1px solid var(--panel-strong); background:var(--panel); font-weight:600 }
+
+    .progress{ position:relative; height:10px; background:var(--panel); border-radius:999px; overflow:hidden }
+    .progress > i{ display:block; height:100%; width:0%; background:linear-gradient(90deg, var(--accent), var(--accent-2)); transition:width .35s ease }
+
+    .qbox{ border:1px solid var(--panel-strong); background:linear-gradient(180deg, rgba(255,255,255,.04), transparent 120%); border-radius:18px; padding:18px 18px }
+    .qtitle{ font-size:20px; font-weight:800; margin:0 0 4px }
+    .qsubtitle{ margin:0 0 14px; color:var(--muted) }
+
+    .options{ display:grid; gap:10px; margin-top:10px }
+    .opt{ position:relative; border:1.5px solid var(--panel-strong); background:var(--panel);
+      padding:14px 16px; border-radius:14px; cursor:pointer; display:flex; gap:12px; align-items:flex-start; transition: transform .06s ease, border-color .2s }
+    .opt:hover{ transform: translateY(-1px); border-color:var(--accent) }
+    .opt input{ margin-top:2px }
+    .opt.correct{ border-color: var(--accent-2) }
+    .opt.wrong{ border-color: var(--danger) }
+
+    .controls{ display:flex; gap:12px; flex-wrap:wrap; justify-content:space-between; align-items:center; margin-top:12px }
+    .btn{ appearance:none; border:none; padding:12px 16px; border-radius:12px; font-weight:800; cursor:pointer }
+    .btn.primary{ background:linear-gradient(90deg, var(--accent), var(--accent-2)); color:#fff }
+    .btn.ghost{ background:var(--panel); border:1px solid var(--panel-strong); color:var(--text) }
+    .btn:disabled{ opacity:.6; cursor:not-allowed }
+
+    .feedback{ margin-top:10px; padding:10px 12px; border-radius:12px; border:1px solid var(--panel-strong); background:var(--panel); display:none }
+    .feedback.show{ display:block }
+
+    .end{ text-align:center; padding:32px; display:grid; gap:12px }
+    .scoreRing{ width:140px; height:140px; border-radius:50%; margin:10px auto; display:grid; place-items:center; font-weight:800; font-size:28px; position:relative }
+    .scoreRing::before{ content:""; position:absolute; inset:0; border-radius:inherit; padding:6px; background:conic-gradient(var(--accent), var(--accent-2)); -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+
+    .tiny{ font-size:12px; color:var(--muted) }
+    .kbd{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; border:1px solid var(--panel-strong); background:var(--panel); padding:2px 6px; border-radius:6px }
+
+    .hidden{ display:none !important }
+
+    /* simple confetti canvas behind content */
+    #confetti{ position:fixed; inset:0; pointer-events:none; }
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <div class="app card" role="application" aria-label="Quiz Quest application">
+    <header>
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>Quiz <span style="font-weight:400">Quest</span></h1>
+        <div class="muted">Multi‑type questions • Keyboard friendly • Slick UI</div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="hud">
+        <span class="chip" id="chipProgress" aria-live="polite">Q 1/1</span>
+        <span class="chip" id="chipType">Type: —</span>
+        <span class="chip" id="chipTimer">⏱ 00:00</span>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+
+      <section class="qbox" id="qbox" aria-live="polite"></section>
+
+      <div class="controls">
+        <div class="muted tiny">Tips: <span class="kbd">1‑9</span> select • <span class="kbd">Enter</span> submit • <span class="kbd">N</span> next</div>
+        <div style="display:flex; gap:10px">
+          <button class="btn ghost" id="btnSkip" title="Skip question (no penalty)">Skip</button>
+          <button class="btn primary" id="btnSubmit">Submit</button>
+        </div>
+      </div>
+
+      <div id="feedback" class="feedback" aria-live="polite"></div>
+    </div>
+
+    <div class="end hidden" id="end">
+      <div class="scoreRing" id="ring"><span id="scoreText">0%</span></div>
+      <h2 id="endTitle">Great run! 🎉</h2>
+      <p id="endSub" class="muted">You answered X/Y correctly.</p>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:6px">
+        <button class="btn primary" id="btnRetry">Play Again</button>
+        <button class="btn ghost" id="btnReview">Review Answers</button>
+        <button class="btn ghost" id="btnShare">Share</button>
+      </div>
+      <p class="tiny">Local only: nothing is uploaded. Questions are easily editable in the code.</p>
+    </div>
+  </div>
+
+  <script>
+    // ======= QUIZ DATA =======
+    // Types: single, multi, fill
+    const QUESTIONS = [
+      {
+        id: 'q1',
+        type: 'single',
+        title: 'Which HTML element is used to include JavaScript?',
+        subtitle: 'Single-select',
+        options: ['&lt;link&gt;', '&lt;script&gt;', '&lt;style&gt;', '&lt;js&gt;'],
+        answer: [1],
+        explain: '&lt;script&gt; embeds client-side JavaScript into HTML.'
+      },
+,
+      {
+        id: 'q2',
+        type: 'multi',
+        title: 'Which of the following are CSS layout techniques?',
+        subtitle: 'Select all that apply',
+        options: ['Flexbox', 'Grid', 'Canvas 2D', 'Float'],
+        answer: [0,1,3],
+        explain: 'Flexbox and Grid are primary modern layout systems; floats were historically used for layout.'
+      },
+      {
+        id: 'q3',
+        type: 'fill',
+        title: 'In Git, the command to create a new branch is: <code>git ____ &lt;name&gt;</code>',
+        subtitle: 'Fill in the blank',
+        answerText: ['branch', 'checkout -b'], // accept either
+        explain: 'You can create with <code>git branch &lt;name&gt;</code> or create+switch with <code>git checkout -b &lt;name&gt;</code>.'
+      },
+      {
+        id: 'q4',
+        type: 'single',
+        title: 'The time complexity of binary search on a sorted array is…',
+        subtitle: 'Single‑select',
+        options: ['O(n)', 'O(log n)', 'O(n log n)', 'O(1)'],
+        answer: [1],
+        explain: 'Each step halves the search space ⇒ logarithmic.'
+      },
+      {
+        id: 'q5',
+        type: 'multi',
+        title: 'Pick the prime numbers:',
+        subtitle: 'Select all that apply',
+        options: ['2','9','13','27','29'],
+        answer: [0,2,4],
+        explain: '2, 13 and 29 are primes.'
+      },
+      {
+        id: 'q6',
+        type: 'fill',
+        title: 'HTTP status code for “Not Found” is _____.',
+        subtitle: 'Fill in the blank',
+        answerText: ['404'],
+        explain: '404 indicates the resource was not found.'
+      }
+    ];
+
+    // ======= STATE =======
+    const state = {
+      i: 0,
+      startedAt: Date.now(),
+      elapsed: 0,
+      answers: {}, // id -> { choice: number[]|string, correct: boolean }
+      reviewMode: false,
+    };
+
+    const $ = s => document.querySelector(s);
+    const elQ = $('#qbox');
+    const elBar = $('#bar');
+    const elChipP = $('#chipProgress');
+    const elChipT = $('#chipType');
+    const elChipTimer = $('#chipTimer');
+    const elFeedback = $('#feedback');
+    const elSubmit = $('#btnSubmit');
+    const elSkip = $('#btnSkip');
+    const elEnd = $('#end');
+
+    // ======= TIMER =======
+    setInterval(() => {
+      const sec = Math.floor((Date.now() - state.startedAt) / 1000);
+      const m = String(Math.floor(sec/60)).padStart(2,'0');
+      const s = String(sec%60).padStart(2,'0');
+      elChipTimer.textContent = `⏱ ${m}:${s}`;
+      state.elapsed = sec;
+    }, 1000);
+
+    // ======= RENDER =======
+    function render(){
+      const q = QUESTIONS[state.i];
+      const total = QUESTIONS.length;
+      const n = state.i + 1;
+      elChipP.textContent = `Q ${n}/${total}`;
+      elChipT.textContent = `Type: ${q.type}`;
+      elBar.style.width = ((n-1)/total*100).toFixed(1)+'%';
+      elFeedback.classList.remove('show');
+
+      elQ.innerHTML = '';
+      const title = document.createElement('h2'); title.className='qtitle'; title.innerHTML=q.title;
+      const sub = document.createElement('p'); sub.className='qsubtitle muted'; sub.textContent=q.subtitle||'';
+      elQ.append(title, sub);
+
+      let inputWrapper = document.createElement('div');
+      inputWrapper.className = 'options';
+
+      if(q.type === 'single' || q.type === 'multi'){
+        q.options.forEach((opt, idx)=>{
+          const label = document.createElement('label');
+          label.className='opt';
+          const input = document.createElement('input');
+          input.type = q.type === 'single' ? 'radio' : 'checkbox';
+          input.name = 'choice'; input.value = idx;
+          label.append(input);
+          const span = document.createElement('span'); span.innerHTML = opt;
+          label.append(span);
+          inputWrapper.append(label);
+        });
+      }
+      if(q.type === 'fill'){
+        const inp = document.createElement('input');
+        inp.type='text'; inp.placeholder='Type your answer…';
+        inp.autocomplete='off';
+        inp.className='opt';
+        inputWrapper.append(inp);
+      }
+
+      elQ.append(inputWrapper);
+
+      // Restore selection in review mode or if user navigated back (not exposed yet, but future‑proof)
+      const saved = state.answers[q.id]?.choice;
+      if(saved !== undefined){
+        if(Array.isArray(saved)){
+          [...inputWrapper.querySelectorAll('input')].forEach(i=>{
+            i.checked = saved.includes(Number(i.value));
+          });
+        } else {
+          const ip = inputWrapper.querySelector('input[type="text"]');
+          if(ip) ip.value = saved;
+        }
+      }
+
+      // Focus first interactive element
+      const focusable = inputWrapper.querySelector('input');
+      if(focusable) focusable.focus();
+    }
+
+    // ======= ANSWER CHECKING =======
+    function getCurrentChoice(){
+      const q = QUESTIONS[state.i];
+      if(q.type === 'single'){
+        const checked = [...elQ.querySelectorAll('input[type="radio"]:checked')].map(i=>Number(i.value));
+        return checked;
+      }
+      if(q.type === 'multi'){
+        const checked = [...elQ.querySelectorAll('input[type="checkbox"]:checked')].map(i=>Number(i.value));
+        return checked;
+      }
+      if(q.type === 'fill'){
+        const v = (elQ.querySelector('input[type="text"]').value || '').trim();
+        return v;
+      }
+      return null;
+    }
+
+    function isCorrect(q, choice){
+      if(q.type === 'single'){
+        return choice.length===1 && q.answer[0]===choice[0];
+      }
+      if(q.type === 'multi'){
+        const a = new Set(q.answer);
+        const c = new Set(choice);
+        if(a.size !== c.size) return false;
+        for(const k of a){ if(!c.has(k)) return false; }
+        return true;
+      }
+      if(q.type === 'fill'){
+        const normalized = (choice+'').toLowerCase();
+        return (q.answerText||[]).some(ans=> normalized === ans.toLowerCase());
+      }
+      return false;
+    }
+
+    // ======= INTERACTION =======
+    elSubmit.addEventListener('click', submit);
+    elSkip.addEventListener('click', ()=> next());
+
+    function submit(){
+      const q = QUESTIONS[state.i];
+      const choice = getCurrentChoice();
+      if(q.type!=='fill' && (!choice || choice.length===0)){
+        pulse(elSubmit); return; // nothing selected
+      }
+      if(q.type==='fill' && String(choice).length===0){ pulse(elSubmit); return; }
+
+      const correct = isCorrect(q, choice);
+      state.answers[q.id] = { choice: Array.isArray(choice)?[...choice]:String(choice), correct };
+
+      // decorate options for immediate feedback
+      if(q.type==='single' || q.type==='multi'){
+        [...elQ.querySelectorAll('.opt')].forEach((opt, idx)=>{
+          const isAns = q.answer.includes(idx);
+          const isChosen = Array.isArray(choice) && choice.includes(idx);
+          if(isAns) opt.classList.add('correct');
+          if(isChosen && !isAns) opt.classList.add('wrong');
+        });
+      }
+
+      // textual feedback
+      elFeedback.classList.add('show');
+      elFeedback.innerHTML = (correct ? '✅ Correct! ' : '❌ Not quite. ') + (q.explain || '');
+
+      if(correct) flingConfetti(12);
+    }
+
+    function next(){
+      if(state.i < QUESTIONS.length - 1){
+        state.i++;
+        render();
+      } else {
+        finish();
+      }
+    }
+
+    function finish(){
+      const total = QUESTIONS.length;
+      const got = Object.values(state.answers).filter(a=>a.correct).length;
+      const pct = Math.round(got/total*100);
+
+      document.querySelector('.content').classList.add('hidden');
+      elEnd.classList.remove('hidden');
+      $('#scoreText').textContent = pct + '%';
+      $('#endSub').textContent = `You answered ${got}/${total} correctly in ${formatTime(state.elapsed)}.`;
+      $('#endTitle').textContent = pct===100 ? 'Flawless Victory! 🏆' : pct>=70 ? 'Great run! 🎉' : 'Nice try! 💪';
+
+      // animate ring by setting a conic gradient angle
+      const ring = $('#ring');
+      ring.style.setProperty('--a', pct*3.6 + 'deg');
+      ring.style.background = `conic-gradient(var(--accent) ${pct*3.6}deg, var(--panel) 0)`;
+
+      flingConfetti(40);
+    }
+
+    // ======= KEYBOARD SHORTCUTS =======
+    document.addEventListener('keydown', (e)=>{
+      const q = QUESTIONS[state.i];
+      if(/^[1-9]$/.test(e.key) && (q.type==='single' || q.type==='multi')){
+        const idx = Number(e.key)-1;
+        const ip = elQ.querySelectorAll('input')[idx];
+        if(ip){ ip.click(); ip.focus(); }
+      }
+      if(e.key==='Enter') submit();
+      if(e.key.toLowerCase()==='n') next();
+    });
+
+    // ======= END ACTIONS =======
+    $('#btnRetry').addEventListener('click', ()=>{
+      // reset state
+      state.i=0; state.answers={}; state.startedAt=Date.now(); state.elapsed=0; state.reviewMode=false;
+      document.querySelector('.content').classList.remove('hidden');
+      elEnd.classList.add('hidden');
+      elBar.style.width = '0%';
+      render();
+    });
+
+    $('#btnReview').addEventListener('click', ()=>{
+      state.reviewMode = true;
+      // Create a simple review overlay
+      const overlay = document.createElement('div');
+      overlay.style.position='fixed'; overlay.style.inset='0'; overlay.style.background='rgba(0,0,0,.6)'; overlay.style.overflow='auto'; overlay.style.backdropFilter='blur(2px)';
+      overlay.addEventListener('click', e=>{ if(e.target===overlay) overlay.remove(); });
+
+      const panel = document.createElement('div'); panel.className='card'; panel.style.width='min(900px, 95vw)'; panel.style.margin='40px auto'; panel.style.padding='22px';
+      const h = document.createElement('h3'); h.textContent='Review Answers';
+      panel.append(h);
+
+      QUESTIONS.forEach((q, idx)=>{
+        const row = document.createElement('div'); row.className='qbox'; row.style.marginTop='12px';
+        const t = document.createElement('div'); t.innerHTML = `<strong>Q${idx+1}.</strong> ${q.title}`; row.append(t);
+        const a = state.answers[q.id];
+        const you = document.createElement('div'); you.className='muted';
+        you.innerHTML = '<em>You:</em> ' + formatChoice(q, a?.choice);
+        const cor = document.createElement('div');
+        cor.innerHTML = '<em>Answer:</em> ' + formatChoice(q, q.type==='fill'? (q.answerText[0]) : q.answer);
+        const ex = document.createElement('div'); ex.className='tiny'; ex.innerHTML = q.explain||'';
+        row.append(you, cor, ex);
+        panel.append(row);
+      });
+      overlay.append(panel);
+      document.body.append(overlay);
+    });
+
+    $('#btnShare').addEventListener('click', async ()=>{
+      const total = QUESTIONS.length;
+      const got = Object.values(state.answers).filter(a=>a.correct).length;
+      const text = `I scored ${got}/${total} on Quiz Quest! Try to beat me!`;
+      try{
+        await navigator.clipboard.writeText(text);
+        alert('Copied to clipboard! Paste anywhere to flex your score.');
+      }catch(e){ alert(text); }
+    });
+
+    // ======= HELPERS =======
+    function pulse(el){
+      el.animate([{transform:'scale(1)'},{transform:'scale(1.03)'},{transform:'scale(1)'}], {duration:160, easing:'ease-out'});
+    }
+    function formatTime(sec){
+      const m = Math.floor(sec/60); const s = sec%60; return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+    function formatChoice(q, choice){
+      if(q.type==='fill') return `<code>${choice||''}</code>`;
+      if(q.type==='single') return q.options[choice?.[0]??-1] || '—';
+      if(q.type==='multi') return Array.isArray(choice) ? choice.map(i=>q.options[i]).join(', ') : '—';
+      return '—';
+    }
+
+    // Tiny confetti for delightful feedback
+    const cx = document.getElementById('confetti');
+    const ctx = cx.getContext('2d');
+    function resize(){ cx.width=innerWidth; cx.height=innerHeight; }
+    addEventListener('resize', resize); resize();
+    const bits=[];
+    function flingConfetti(n=20){
+      const x = innerWidth*0.5, y = innerHeight*0.2;
+      for(let i=0;i<n;i++) bits.push({x, y, r:2+Math.random()*3, vx:(Math.random()-0.5)*6, vy:-6-Math.random()*4, life: 90+Math.random()*40});
+    }
+    function tick(){
+      ctx.clearRect(0,0,cx.width,cx.height);
+      for(let i=bits.length-1;i>=0;i--){
+        const b=bits[i];
+        b.vy += 0.22; b.x += b.vx; b.y += b.vy; b.life -= 1;
+        ctx.globalAlpha = Math.max(0, b.life/120);
+        ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fillStyle = `hsl(${(b.life*7)%360} 90% 60%)`; ctx.fill();
+        if(b.y>innerHeight+10 || b.life<=0) bits.splice(i,1);
+      }
+      requestAnimationFrame(tick);
+    } tick();
+
+    // boot
+    render();
+  </script>
+</body>
+</html>
